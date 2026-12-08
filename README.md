@@ -7,6 +7,7 @@ Each lab has two branches:
 | Lab | Start branch | Solution branch |
 | --- | --- | --- |
 | 10.01 Token-bucket rate limiter on Redis | `lab-01-start` | `lab-01-solution` |
+| 10.02 Cache-aside with stampede protection | `lab-02-start` | `lab-02-solution` |
 
 Check out a lab's start branch, open its folder, and follow the lesson. Everything runs in Docker
 Compose, including the Java 21 build, the tests and the load tests, so you need only Docker with
