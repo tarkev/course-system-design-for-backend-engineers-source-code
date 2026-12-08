@@ -14,9 +14,29 @@ groups:
         labels:
           severity: none
 
-      # TODO (step 2): record the SLI over two windows, as the share of /checkout requests that
-      # were not good (a 5xx, or slower than 500 ms: the le="0.5" bucket), named
-      #   slo:checkout_errors:ratio_rate25s   and   slo:checkout_errors:ratio_rate5m
-      # TODO (step 2): add the page alert CheckoutErrorBudgetBurn (labels: severity: page;
-      # annotation summary: "Checkout is spending its error budget 14.4 times too fast"). It fires
-      # when both windows are above 14.4 times the budget. The tests in rules_test.yml say when.
+      # The SLI over two windows: the share of requests that were not good
+      - record: slo:checkout_errors:ratio_rate25s
+        expr: |
+          1 - (
+            sum(rate(http_server_request_duration_seconds_bucket{job="checkout", http_route="/checkout", le="0.5", http_response_status_code!~"5.."}[25s]))
+            /
+            sum(rate(http_server_request_duration_seconds_count{job="checkout", http_route="/checkout"}[25s]))
+          )
+      - record: slo:checkout_errors:ratio_rate5m
+        expr: |
+          1 - (
+            sum(rate(http_server_request_duration_seconds_bucket{job="checkout", http_route="/checkout", le="0.5", http_response_status_code!~"5.."}[5m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count{job="checkout", http_route="/checkout"}[5m]))
+          )
+
+      # Page: 2% of a 30-day budget gone in the long window (burn rate 14.4), still burning now
+      - alert: CheckoutErrorBudgetBurn
+        expr: |
+          slo:checkout_errors:ratio_rate5m > (14.4 * 0.01)
+          and
+          slo:checkout_errors:ratio_rate25s > (14.4 * 0.01)
+        labels:
+          severity: page
+        annotations:
+          summary: "Checkout is spending its error budget 14.4 times too fast"
