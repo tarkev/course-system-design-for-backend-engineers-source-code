@@ -2,6 +2,8 @@ package labs.saga;
 
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
+import io.temporal.failure.ActivityFailure;
+import io.temporal.workflow.Saga;
 import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
@@ -19,15 +21,21 @@ public class CheckoutWorkflowImpl implements CheckoutWorkflow {
 
     @Override
     public String checkout(Order order) {
-        // TODO (step 3): make this a saga. Create a Saga, register release before reserving and
-        // refund before charging, and when an activity fails (ActivityFailure), compensate and
-        // return "compensated". Until then a failed step fails the whole workflow and undoes nothing.
-        shop.reserve(order.id(), order.sku(), order.quantity());
-        shop.charge(order.id(), order.amountCents());
+        Saga saga = new Saga(new Saga.Options.Builder().build());
+        try {
+            saga.addCompensation(shop::release, order.id());   // registered first: see the lesson
+            shop.reserve(order.id(), order.sku(), order.quantity());
 
-        Workflow.sleep(Duration.ofSeconds(order.holdSeconds()));   // fraud review: a durable timer
+            saga.addCompensation(shop::refund, order.id());
+            shop.charge(order.id(), order.amountCents());
 
-        shop.ship(order.id(), order.address());
-        return "shipped";
+            Workflow.sleep(Duration.ofSeconds(order.holdSeconds()));   // fraud review: a durable timer
+
+            shop.ship(order.id(), order.address());
+            return "shipped";
+        } catch (ActivityFailure e) {
+            saga.compensate();                                   // refund, then release: reverse order
+            return "compensated";
+        }
     }
 }
