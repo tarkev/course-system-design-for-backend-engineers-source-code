@@ -20,10 +20,15 @@ public class PaymentProcessor {
 
     /** Records the event id and the charge in one transaction; a repeat changes nothing. */
     public boolean idempotent(OrderEvent event) {
-        // TODO (step 5): in one transaction, insert the event id into processed_events,
-        // ignoring a conflict. Charge only if the insert added a row, and return whether it did.
-        naive(event);
-        return true;
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            int fresh = jdbc.update(
+                    "INSERT INTO processed_events (event_id) VALUES (?) ON CONFLICT DO NOTHING", event.eventId());
+            if (fresh == 0) {
+                return false;                      // seen before: skip the effect
+            }
+            charge(event);
+            return true;
+        }));
     }
 
     private void charge(OrderEvent event) {

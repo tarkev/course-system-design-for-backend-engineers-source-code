@@ -41,10 +41,14 @@ public class OrderService {
 
     /** Outbox: the order and its event commit together; the relay publishes the event later. */
     public long placeWithOutbox(long amountCents) {
-        // TODO (step 3): in one transaction, insert the order and an outbox row holding the
-        // encoded OrderEvent (columns event_id and payload). Then call crashMaybe(), as the
-        // dual write does, so both modes face the same crash. Until then this is a dual write.
-        return placeWithDualWrite(amountCents);
+        long orderId = tx.execute(s -> {
+            long id = insertOrder(amountCents);
+            OrderEvent event = new OrderEvent(UUID.randomUUID(), id, amountCents);
+            jdbc.update("INSERT INTO outbox (event_id, payload) VALUES (?, ?)", event.eventId(), event.encode());
+            return id;
+        });
+        crashMaybe();
+        return orderId;
     }
 
     private long insertOrder(long amountCents) {
