@@ -58,12 +58,24 @@ public class ProductCache {
 
     /** One loader across all instances; the others poll the cache until it is filled. */
     private Product loadWithLock(long id) {
-        // TODO (step 4): one loader across all instances.
-        //  - Take "lock:" + key(id) with lock.tryAcquire(lockKey, LOCK_EXPIRY).
-        //  - If you get it, loadAndStore(id) and release the lock in a finally block.
-        //  - If not, sleep(POLL), read the cache again, and return the value once it appears.
-        //  - Give up after LOCK_EXPIRY and load it yourself, in case the holder died.
-        return loadAndStore(id);
+        String lockKey = "lock:" + key(id);
+        long deadline = System.nanoTime() + LOCK_EXPIRY.toNanos();
+        while (System.nanoTime() < deadline) {
+            String token = lock.tryAcquire(lockKey, LOCK_EXPIRY);
+            if (token != null) {
+                try {
+                    return loadAndStore(id);
+                } finally {
+                    lock.release(lockKey, token);
+                }
+            }
+            sleep(POLL);
+            String cached = redis.opsForValue().get(key(id));
+            if (cached != null) {
+                return Product.decode(cached);
+            }
+        }
+        return loadAndStore(id);                   // the holder is stuck: load it ourselves
     }
 
     private static String key(long id) {

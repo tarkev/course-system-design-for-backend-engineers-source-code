@@ -10,11 +10,21 @@ public class SingleFlight<K, V> {
     private final ConcurrentHashMap<K, CompletableFuture<V>> inFlight = new ConcurrentHashMap<>();
 
     public V load(K key, Supplier<V> loader) {
-        // TODO (step 3): the first caller for a key runs the loader; callers that arrive
-        // while it runs wait for its result (see join below) instead of loading again.
-        // Remove the key when the load ends, whether it succeeded or failed, so the next
-        // miss starts a fresh load.
-        return loader.get();
+        CompletableFuture<V> mine = new CompletableFuture<>();
+        CompletableFuture<V> existing = inFlight.putIfAbsent(key, mine);
+        if (existing != null) {
+            return join(existing);                 // someone else is loading: wait for them
+        }
+        try {
+            V value = loader.get();
+            mine.complete(value);
+            return value;
+        } catch (RuntimeException e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            inFlight.remove(key, mine);            // the next miss starts a new load
+        }
     }
 
     private static <V> V join(CompletableFuture<V> future) {
