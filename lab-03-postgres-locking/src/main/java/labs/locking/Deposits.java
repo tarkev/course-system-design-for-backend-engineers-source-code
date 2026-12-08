@@ -30,16 +30,27 @@ public class Deposits {
 
     /** Pessimistic: lock the row while reading it, so the next depositor waits. */
     public void forUpdate(long id, long cents) {
-        // TODO (step 4): this is still the naive version. Make the read lock the row
-        // until the transaction commits.
-        naive(id, cents);
+        tx.executeWithoutResult(s -> {
+            long balance = jdbc.queryForObject(
+                    "SELECT balance_cents FROM accounts WHERE id = ? FOR UPDATE", Long.class, id);
+            jdbc.update("UPDATE accounts SET balance_cents = ? WHERE id = ?", balance + cents, id);
+        });
     }
 
     /** Optimistic: no lock; write only if the version is unchanged, otherwise read again. */
     public void optimistic(long id, long cents) {
-        // TODO (step 5): read balance_cents and version; update with "AND version = ?" and
-        // version = version + 1; if no row was updated, count a retry in stats.retries and try
-        // again, up to MAX_ATTEMPTS, then throw ConflictException.
-        naive(id, cents);
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            var row = jdbc.queryForMap("SELECT balance_cents, version FROM accounts WHERE id = ?", id);
+            long balance = (Long) row.get("balance_cents");
+            long version = (Long) row.get("version");
+            int updated = jdbc.update(
+                    "UPDATE accounts SET balance_cents = ?, version = version + 1 WHERE id = ? AND version = ?",
+                    balance + cents, id, version);
+            if (updated == 1) {
+                return;
+            }
+            stats.retries.incrementAndGet();       // someone wrote first: retry with fresh values
+        }
+        throw new ConflictException("gave up after " + MAX_ATTEMPTS + " attempts");
     }
 }

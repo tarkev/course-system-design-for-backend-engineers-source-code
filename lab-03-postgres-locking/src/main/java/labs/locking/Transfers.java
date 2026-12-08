@@ -26,8 +26,11 @@ public class Transfers {
 
     /** Locks the lower id first, whatever the direction. */
     public void byId(long from, long to, long cents) {
-        // TODO (break it): lock the two rows in a fixed order, whatever the direction.
-        asGiven(from, to, cents);
+        tx.executeWithoutResult(s -> {
+            lock(Math.min(from, to));
+            lock(Math.max(from, to));
+            move(from, to, cents);
+        });
     }
 
     private void lock(long id) {
