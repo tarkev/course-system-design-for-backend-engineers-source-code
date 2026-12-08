@@ -1,0 +1,65 @@
+x-app: &app
+  build: .
+  environment: &app-env
+    TEMPORAL_ADDRESS: temporal:7233
+    DB_URL: jdbc:postgresql://postgres:5432/shop
+  depends_on:
+    postgres:
+      condition: service_healthy
+    temporal:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+    volumes: ["./db:/docker-entrypoint-initdb.d:ro", "./sql:/sql:ro"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop", "-d", "shop"]
+      interval: 1s
+      retries: 60
+
+  temporal:
+    image: temporalio/temporal:1.10.2
+    command: ["server", "start-dev", "--ip", "0.0.0.0"]
+    ports: ["8233:8233"]
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "localhost:7233"]
+      interval: 2s
+      retries: 60
+
+  worker:
+    <<: *app
+    command: ["labs.saga.Worker"]
+    environment:
+      <<: *app-env
+      PAYMENT_FAIL_RATE: ${PAYMENT_FAIL_RATE:-0}
+      WORKFLOW_VERSION: ${WORKFLOW_VERSION:-v1}
+
+  starter:
+    <<: *app
+    profiles: ["run"]
+    command: ["labs.saga.Starter"]
+    environment:
+      <<: *app-env
+      ORDERS: ${ORDERS:-100}
+      UNDELIVERABLE_EVERY: ${UNDELIVERABLE_EVERY:-0}
+      HOLD_SECONDS: ${HOLD_SECONDS:-0}
+
+  test:
+    image: maven:3.10.2-eclipse-temurin-21
+    profiles: ["test"]
+    working_dir: /work
+    volumes: [".:/work", "m2:/root/.m2"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/shop
+    command: ["mvn", "-B", "-ntp", "test"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  m2:
