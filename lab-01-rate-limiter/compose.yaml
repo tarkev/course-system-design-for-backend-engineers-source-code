@@ -1,0 +1,41 @@
+services:
+  redis:
+    image: redis:8.12.1-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      LIMITER_MODE: ${LIMITER_MODE:-naive}
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  test:
+    image: maven:3.10.2-eclipse-temurin-21
+    profiles: ["test"]
+    working_dir: /work
+    volumes: [".:/work", "m2:/root/.m2"]
+    environment:
+      REDIS_HOST: redis
+    command: ["mvn", "-B", "-ntp", "test"]
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    volumes: ["./k6:/scripts"]
+    environment:
+      BASE_URL: http://app:8080
+    command: ["run", "--quiet", "/scripts/burst.js"]
+
+volumes:
+  m2:
