@@ -12,6 +12,7 @@ Each lab has two branches:
 | 10.04 A consistent-hash ring with virtual nodes | `lab-04-start` | `lab-04-solution` |
 | 10.05 Transactional outbox and idempotent Kafka consumer | `lab-05-start` | `lab-05-solution` |
 | 10.06 A Temporal saga for checkout | `lab-06-start` | `lab-06-solution` |
+| 10.07 OpenTelemetry, Prometheus and Grafana | `lab-07-start` | `lab-07-solution` |
 
 Check out a lab's start branch, open its folder, and follow the lesson. Everything runs in Docker
 Compose, including the Java 21 build, the tests and the load tests, so you need only Docker with
