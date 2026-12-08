@@ -17,20 +17,24 @@ public class ConsistentHashRing implements Router {
 
     @Override
     public void addNode(String node) {
-        // TODO (step 2): put the node at vnodes points, hashed from node + "#" + i.
-        throw new UnsupportedOperationException("addNode: step 2");
+        for (int i = 0; i < vnodes; i++) {
+            ring.put(hasher.hash(node + "#" + i), node);
+        }
     }
 
     @Override
     public void removeNode(String node) {
-        // TODO (step 2): remove the node's points, and only its points.
-        throw new UnsupportedOperationException("removeNode: step 2");
+        for (int i = 0; i < vnodes; i++) {
+            ring.remove(hasher.hash(node + "#" + i), node);
+        }
     }
 
     @Override
     public String nodeFor(String key) {
-        // TODO (step 2): the owner of the first point at or after hash(key), wrapping
-        // around to the first point on the ring.
-        throw new UnsupportedOperationException("nodeFor: step 2");
+        if (ring.isEmpty()) {
+            throw new IllegalStateException("no nodes");
+        }
+        Map.Entry<Long, String> next = ring.ceilingEntry(hasher.hash(key));
+        return (next != null ? next : ring.firstEntry()).getValue();   // past the last point: wrap around
     }
 }
