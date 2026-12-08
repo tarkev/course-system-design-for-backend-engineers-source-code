@@ -10,6 +10,7 @@ Each lab has two branches:
 | 10.02 Cache-aside with stampede protection | `lab-02-start` | `lab-02-solution` |
 | 10.03 Postgres plans, lost updates and locking | `lab-03-start` | `lab-03-solution` |
 | 10.04 A consistent-hash ring with virtual nodes | `lab-04-start` | `lab-04-solution` |
+| 10.05 Transactional outbox and idempotent Kafka consumer | `lab-05-start` | `lab-05-solution` |
 
 Check out a lab's start branch, open its folder, and follow the lesson. Everything runs in Docker
 Compose, including the Java 21 build, the tests and the load tests, so you need only Docker with
