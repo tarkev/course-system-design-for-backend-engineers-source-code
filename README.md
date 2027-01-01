@@ -1,6 +1,7 @@
 # System Design for Backend Engineers: labs
 
-Starter code and solutions for the labs of the Tarkev course *System Design for Backend Engineers*.
+Starter code and solutions for the labs of the Tarkev course
+[*System Design for Backend Engineers*](https://tarkev.com/o/tarkev/courses/system-design-for-backend-engineers?lang=en).
 
 Everything is on the `main` branch. Each lab has a starter folder and a solution folder:
 
