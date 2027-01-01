@@ -1,0 +1,64 @@
+x-app: &app
+  build: .
+  environment:
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shop
+    CACHE_MODE: ${CACHE_MODE:-none}
+    CACHE_TTL: ${CACHE_TTL:-5s}
+  depends_on:
+    redis:
+      condition: service_healthy
+    postgres:
+      condition: service_healthy
+
+services:
+  redis:
+    image: redis:8.12.1-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+    volumes: ["./db:/docker-entrypoint-initdb.d:ro"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop", "-d", "shop"]
+      interval: 1s
+      retries: 30
+
+  app1:
+    <<: *app
+    ports: ["8081:8080"]
+
+  app2:
+    <<: *app
+    ports: ["8082:8080"]
+
+  test:
+    image: maven:3.10.2-eclipse-temurin-21
+    profiles: ["test"]
+    working_dir: /work
+    volumes: [".:/work", "m2:/root/.m2"]
+    environment:
+      REDIS_HOST: redis
+    command: ["mvn", "-B", "-ntp", "test"]
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    volumes: ["./k6:/scripts"]
+    environment:
+      TARGETS: http://app1:8080,http://app2:8080
+    command: ["run", "--quiet", "/scripts/${K6_SCRIPT:-hot-key.js}"]
+
+volumes:
+  m2:

@@ -1,0 +1,56 @@
+# Run with: docker compose --profile test run --rm test
+# Series are sampled every 5 s at 50 requests a second: 250 more requests per sample.
+rule_files:
+  - rules.yml
+evaluation_interval: 5s
+
+tests:
+  - name: a fast burn pages
+    interval: 5s
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="checkout", http_route="/checkout"}'
+        values: '0+250x200'
+      # healthy for 5 minutes, then half the requests are slower than 500 ms
+      - series: 'http_server_request_duration_seconds_bucket{job="checkout", http_route="/checkout", le="0.5", http_response_status_code="200"}'
+        values: '0+250x60 15125+125x139'
+    alert_rule_test:
+      - eval_time: 6m        # 1 minute in: the long window is not convinced yet
+        alertname: CheckoutErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: CheckoutErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "Checkout is spending its error budget 14.4 times too fast"
+
+  - name: a 20-second blip does not page
+    interval: 5s
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="checkout", http_route="/checkout"}'
+        values: '0+250x200'
+      - series: 'http_server_request_duration_seconds_bucket{job="checkout", http_route="/checkout", le="0.5", http_response_status_code="200"}'
+        values: '0+250x60 15000x3 15250+250x136'
+    alert_rule_test:
+      - eval_time: 5m30s
+        alertname: CheckoutErrorBudgetBurn
+        exp_alerts: []
+      - eval_time: 5m30s
+        alertname: CheckoutShortWindowOnly
+        exp_alerts:
+          - exp_labels:
+              severity: none
+
+  - name: a slow burn does not page
+    interval: 5s
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="checkout", http_route="/checkout"}'
+        values: '0+250x200'
+      # 2% of requests too slow, all the time: burn rate 2
+      - series: 'http_server_request_duration_seconds_bucket{job="checkout", http_route="/checkout", le="0.5", http_response_status_code="200"}'
+        values: '0+245x200'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CheckoutErrorBudgetBurn
+        exp_alerts: []

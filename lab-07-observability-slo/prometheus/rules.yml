@@ -1,0 +1,22 @@
+# SLO: 99% of GET /checkout requests succeed in under 500 ms. Error budget: 1% of requests.
+# The lab compresses time 12 times: its 5-minute window stands in for 1 hour, 25 s for 5 minutes.
+groups:
+  - name: checkout-slo
+    rules:
+      # The naive rule from 5.01: a threshold over one short window. Kept for comparison.
+      - alert: CheckoutShortWindowOnly
+        expr: |
+          1 - (
+            sum(rate(http_server_request_duration_seconds_bucket{job="checkout", http_route="/checkout", le="0.5", http_response_status_code!~"5.."}[25s]))
+            /
+            sum(rate(http_server_request_duration_seconds_count{job="checkout", http_route="/checkout"}[25s]))
+          ) > (14.4 * 0.01)
+        labels:
+          severity: none
+
+      # TODO (step 2): record the SLI over two windows, as the share of /checkout requests that
+      # were not good (a 5xx, or slower than 500 ms: the le="0.5" bucket), named
+      #   slo:checkout_errors:ratio_rate25s   and   slo:checkout_errors:ratio_rate5m
+      # TODO (step 2): add the page alert CheckoutErrorBudgetBurn (labels: severity: page;
+      # annotation summary: "Checkout is spending its error budget 14.4 times too fast"). It fires
+      # when both windows are above 14.4 times the budget. The tests in rules_test.yml say when.
