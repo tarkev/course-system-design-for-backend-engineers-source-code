@@ -30,7 +30,11 @@ public class ShopActivitiesImpl implements ShopActivities {
         inTransaction(c -> {
             if (update(c, "INSERT INTO reservations (order_id, sku, quantity) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                     orderId, sku, quantity) == 1) {
-                update(c, "UPDATE inventory SET available = available - ? WHERE sku = ?", quantity, sku);
+                if (update(c, "UPDATE inventory SET available = available - ? WHERE sku = ? AND available >= ?",
+                        quantity, sku, quantity) == 0) {
+                    // Permanent for this order; the exception rolls the reservation back
+                    throw ApplicationFailure.newNonRetryableFailure("sold out: " + sku, "SoldOut");
+                }
             }
         });
     }

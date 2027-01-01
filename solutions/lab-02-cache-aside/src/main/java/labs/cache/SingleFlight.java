@@ -19,7 +19,7 @@ public class SingleFlight<K, V> {
             V value = loader.get();
             mine.complete(value);
             return value;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {     // an Error must release the waiters too
             mine.completeExceptionally(e);
             throw e;
         } finally {

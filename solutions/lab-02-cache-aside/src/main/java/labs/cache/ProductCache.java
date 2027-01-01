@@ -64,7 +64,8 @@ public class ProductCache {
             String token = lock.tryAcquire(lockKey, LOCK_EXPIRY);
             if (token != null) {
                 try {
-                    return loadAndStore(id);
+                    String filled = redis.opsForValue().get(key(id));   // by the previous holder?
+                    return filled != null ? Product.decode(filled) : loadAndStore(id);
                 } finally {
                     lock.release(lockKey, token);
                 }

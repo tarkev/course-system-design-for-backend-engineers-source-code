@@ -60,7 +60,8 @@ public class ProductCache {
     private Product loadWithLock(long id) {
         // TODO (step 4): one loader across all instances.
         //  - Take "lock:" + key(id) with lock.tryAcquire(lockKey, LOCK_EXPIRY).
-        //  - If you get it, loadAndStore(id) and release the lock in a finally block.
+        //  - If you get it, read the cache once more: the previous holder may have filled it.
+        //    If it is still empty, loadAndStore(id). Release the lock in a finally block.
         //  - If not, sleep(POLL), read the cache again, and return the value once it appears.
         //  - Give up after LOCK_EXPIRY and load it yourself, in case the holder died.
         return loadAndStore(id);

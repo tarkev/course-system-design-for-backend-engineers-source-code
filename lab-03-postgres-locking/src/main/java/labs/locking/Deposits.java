@@ -30,14 +30,14 @@ public class Deposits {
 
     /** Pessimistic: lock the row while reading it, so the next depositor waits. */
     public void forUpdate(long id, long cents) {
-        // TODO (step 4): this is still the naive version. Make the read lock the row
+        // TODO (step 6): this is still the naive version. Make the read lock the row
         // until the transaction commits.
         naive(id, cents);
     }
 
     /** Optimistic: no lock; write only if the version is unchanged, otherwise read again. */
     public void optimistic(long id, long cents) {
-        // TODO (step 5): read balance_cents and version; update with "AND version = ?" and
+        // TODO (step 7): read balance_cents and version; update with "AND version = ?" and
         // version = version + 1; if no row was updated, count a retry in stats.retries and try
         // again, up to MAX_ATTEMPTS, then throw ConflictException.
         naive(id, cents);
